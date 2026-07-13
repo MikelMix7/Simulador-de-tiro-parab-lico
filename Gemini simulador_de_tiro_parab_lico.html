@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Tiro Parabólico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom range slider styling for a better look */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #3b82f6;
+            cursor: pointer;
+            margin-top: -6px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #4b5563;
+            border-radius: 4px;
+        }
+        input[type=range]:focus {
+            outline: none;
+        }
+        
+        .metric-card {
+            background: rgba(31, 41, 55, 0.8);
+            border: 1px solid #374151;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            text-align: center;
+            transition: all 0.2s ease;
+        }
+        
+        canvas {
+            touch-action: none; /* Prevents scrolling when touching canvas */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 font-sans min-h-screen flex flex-col">
+
+    <header class="bg-gray-800 border-b border-gray-700 p-4 shadow-md">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div>
+                <h1 class="text-2xl font-bold text-blue-400">Tiro Parabólico Oblicuo</h1>
+                <p class="text-sm text-gray-400">Simulador Interactivo de Física</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow flex flex-col xl:flex-row gap-6 p-4 md:p-6 max-w-[1600px] mx-auto w-full">
+        
+        <!-- Controles (Panel Izquierdo) -->
+        <aside class="w-full xl:w-80 flex flex-col gap-6 shrink-0">
+            <div class="bg-gray-800 p-6 rounded-xl shadow-lg border border-gray-700">
+                <h2 class="text-lg font-semibold text-white mb-4 border-b border-gray-700 pb-2">Controles de Lanzamiento</h2>
+                
+                <!-- Control de Ángulo -->
+                <div class="mb-6">
+                    <div class="flex justify-between mb-2">
+                        <label class="text-sm font-medium text-gray-300">Ángulo de Lanzamiento</label>
+                        <span id="angleValue" class="text-sm font-bold text-blue-400">45°</span>
+                    </div>
+                    <input type="range" id="angleSlider" min="0" max="90" value="45" class="w-full">
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>0°</span>
+                        <span>90°</span>
+                    </div>
+                </div>
+
+                <!-- Control de Velocidad Inicial -->
+                <div class="mb-8">
+                    <div class="flex justify-between mb-2">
+                        <label class="text-sm font-medium text-gray-300">Velocidad Inicial (v₀)</label>
+                        <span id="velocityValue" class="text-sm font-bold text-blue-400">30 m/s</span>
+                    </div>
+                    <input type="range" id="velocitySlider" min="5" max="60" value="30" class="w-full">
+                    <div class="flex justify-between text-xs text-gray-500 mt-1">
+                        <span>5 m/s</span>
+                        <span>60 m/s</span>
+                    </div>
+                </div>
+
+                <!-- Botones de Acción -->
+                <div class="flex flex-col gap-3">
+                    <button id="btnFire" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg hover:shadow-blue-500/30 transition-all flex justify-center items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        Disparar
+                    </button>
+                    <div class="flex gap-3">
+                        <button id="btnPause" class="flex-1 bg-yellow-600 hover:bg-yellow-500 text-white font-bold py-2 px-4 rounded-lg transition-colors flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+                            Pausar
+                        </button>
+                        <button id="btnReset" class="flex-1 bg-red-600 hover:bg-red-500 text-white font-bold py-2 px-4 rounded-lg transition-colors flex justify-center items-center gap-2">
+                            Reiniciar
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Leyenda de Vectores -->
+            <div class="bg-gray-800 p-5 rounded-xl shadow-lg border border-gray-700">
+                <h3 class="text-sm font-semibold text-gray-300 mb-3">Leyenda de Vectores</h3>
+                <ul class="space-y-2 text-sm">
+                    <li class="flex items-center gap-2"><span class="w-4 h-1 bg-green-500 inline-block"></span> Velocidad Horizontal (vₓ)</li>
+                    <li class="flex items-center gap-2"><span class="w-4 h-1 bg-red-500 inline-block"></span> Velocidad Vertical (vₗ)</li>
+                    <li class="flex items-center gap-2"><span class="w-4 h-1 bg-yellow-400 inline-block"></span> Velocidad Total (v)</li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- Simulación y Resultados (Panel Principal) -->
+        <div class="flex-grow flex flex-col gap-4">
+            
+            <!-- Lienzo de Simulación -->
+            <div class="bg-gray-800 rounded-xl shadow-lg border border-gray-700 relative flex-grow min-h-[400px] overflow-hidden">
+                <!-- Se establece el tamaño del canvas dinámicamente vía JS -->
+                <canvas id="simCanvas" class="absolute top-0 left-0 w-full h-full"></canvas>
+            </div>
+
+            <!-- Panel de Monitoreo de Variables -->
+            <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+                <div class="metric-card">
+                    <p class="text-xs text-gray-400 font-medium uppercase tracking-wider mb-1">Tiempo (t)</p>
+                    <p class="text-xl font-bold text-white font-mono"><span id="valTime">0.00</span> <span class="text-sm text-gray-500">s</span></p>
+                </div>
+                <div class="metric-card">
+                    <p class="text-xs text-gray-400 font-medium uppercase tracking-wider mb-1">Distancia (x)</p>
+                    <p class="text-xl font-bold text-white font-mono"><span id="valDist">0.00</span> <span class="text-sm text-gray-500">m</span></p>
+                </div>
+                <div class="metric-card">
+                    <p class="text-xs text-gray-400 font-medium uppercase tracking-wider mb-1">Altura (y)</p>
+                    <p class="text-xl font-bold text-white font-mono"><span id="valHeight">0.00</span> <span class="text-sm text-gray-500">m</span></p>
+                </div>
+                <div class="metric-card border-t-2 border-t-green-500">
+                    <p class="text-xs text-gray-400 font-medium uppercase tracking-wider mb-1">Vel. Horiz. (vₓ)</p>
+                    <p class="text-xl font-bold text-green-400 font-mono"><span id="valVx">0.00</span> <span class="text-sm text-gray-500">m/s</span></p>
+                </div>
+                <div class="metric-card border-t-2 border-t-red-500">
+                    <p class="text-xs text-gray-400 font-medium uppercase tracking-wider mb-1">Vel. Vert. (vₗ)</p>
+                    <p class="text-xl font-bold text-red-400 font-mono"><span id="valVy">0.00</span> <span class="text-sm text-gray-500">m/s</span></p>
+                </div>
+                <div class="metric-card border-t-2 border-t-yellow-400">
+                    <p class="text-xs text-gray-400 font-medium uppercase tracking-wider mb-1">Vel. Total (v)</p>
+                    <p class="text-xl font-bold text-yellow-400 font-mono"><span id="valV">0.00</span> <span class="text-sm text-gray-500">m/s</span></p>
+                </div>
+            </div>
+            
+        </div>
+    </main>
+
+    <script>
+        // Constants & Physics Parameters
+        const GRAVITY = 9.81; // m/s^2
+        const MAX_VELOCITY = 60; // used for scaling the canvas
+        // Max theoretical range for canvas scale mapping: v^2/g at 45deg
+        const LOGICAL_MAX_X = (MAX_VELOCITY * MAX_VELOCITY) / GRAVITY + 20; // + padding
+        const LOGICAL_MAX_Y = LOGICAL_MAX_X * 0.6; 
+        
+        // State variables
+        let isAnimating = false;
+        let isPaused = false;
+        let animationId;
+        
+        let t = 0; // Elapsed time
+        let dt = 0.03; // Time step per frame (seconds)
+        let pixelsPerMeter = 1; // Computed dynamically based on canvas size
+        
+        let initialVelocity = 30;
+        let launchAngleDeg = 45;
+        let launchAngleRad = launchAngleDeg * (Math.PI / 180);
+        
+        // Trajectory and ball state
+        let ball = {
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            v: 0
+        };
+        let path = []; // Stores past positions to draw the trajectory
+
+        // DOM Elements
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        const angleSlider = document.getElementById('angleSlider');
+        const velocitySlider = document.getElementById('velocitySlider');
+        const angleValue = document.getElementById('angleValue');
+        const velocityValue = document.getElementById('velocityValue');
+        
+        const btnFire = document.getElementById('btnFire');
+        const btnPause = document.getElementById('btnPause');
+        const btnReset = document.getElementById('btnReset');
+        
+        // UI Value Elements
+        const elTime = document.getElementById('valTime');
+        const elDist = document.getElementById('valDist');
+        const elHeight = document.getElementById('valHeight');
+        const elVx = document.getElementById('valVx');
+        const elVy = document.getElementById('valVy');
+        const elV = document.getElementById('valV');
+
+        // Handle window resize for responsive canvas
+        function resizeCanvas() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            // Use device pixel ratio for sharper rendering on high DPI displays
+            const dpr = window.devicePixelRatio || 1;
+            
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            
+            // Normalize coordinate system based on DPI
+            ctx.scale(dpr, dpr);
+            
+            // Calculate scale: fit logical max X into canvas width, leaving a margin
+            const margin = 40; 
+            pixelsPerMeter = (rect.width - margin * 2) / LOGICAL_MAX_X;
+            
+            if (!isAnimating) {
+                draw();
+            }
+        }
+        
+        window.addEventListener('resize', resizeCanvas);
+
+        // Input listeners
+        angleSlider.addEventListener('input', (e) => {
+            launchAngleDeg = parseFloat(e.target.value);
+            angleValue.textContent = `${launchAngleDeg}°`;
+            if (!isAnimating && t === 0) draw(); // Redraw cannon angle if waiting to start
+        });
+        
+        velocitySlider.addEventListener('input', (e) => {
+            initialVelocity = parseFloat(e.target.value);
+            velocityValue.textContent = `${initialVelocity} m/s`;
+        });
+
+        // Button Listeners
+        btnFire.addEventListener('click', startSimulation);
+        
+        btnPause.addEventListener('click', () => {
+            if (!isAnimating && t === 0) return; // Not started yet
+            isPaused = !isPaused;
+            if (isPaused) {
+                btnPause.textContent = "Reanudar";
+                btnPause.classList.replace('bg-yellow-600', 'bg-green-600');
+                btnPause.classList.replace('hover:bg-yellow-500', 'hover:bg-green-500');
+            } else {
+                btnPause.textContent = "Pausar";
+                btnPause.classList.replace('bg-green-600', 'bg-yellow-600');
+                btnPause.classList.replace('hover:bg-green-500', 'hover:bg-yellow-500');
+                animate(); // Resume loop
+            }
+        });
+
+        btnReset.addEventListener('click', resetSimulation);
+
+        function resetSimulation() {
+            cancelAnimationFrame(animationId);
+            isAnimating = false;
+            isPaused = false;
+            t = 0;
+            path = [];
+            ball = { x: 0, y: 0, vx: 0, vy: 0, v: 0 };
+            
+            btnPause.textContent = "Pausar";
+            btnPause.classList.replace('bg-green-600', 'bg-yellow-600');
+            btnPause.classList.replace('hover:bg-green-500', 'hover:bg-yellow-500');
+            btnPause.disabled = true;
+            btnFire.disabled = false;
+            btnFire.classList.remove('opacity-50', 'cursor-not-allowed');
+
+            updateDashboard();
+            draw();
+        }
+
+        function startSimulation() {
+            if (isAnimating || isPaused) {
+                resetSimulation();
+            }
+            
+            launchAngleRad = launchAngleDeg * (Math.PI / 180);
+            
+            // Initial velocity components
+            ball.vx = initialVelocity * Math.cos(launchAngleRad);
+            ball.vy = initialVelocity * Math.sin(launchAngleRad);
+            ball.x = 0;
+            ball.y = 0;
+            ball.v = initialVelocity;
+            
+            t = 0;
+            path = [];
+            isAnimating = true;
+            isPaused = false;
+            
+            btnPause.disabled = false;
+            btnFire.disabled = true;
+            btnFire.classList.add('opacity-50', 'cursor-not-allowed');
+            
+            animate();
+        }
+
+        function updatePhysics() {
+            t += dt;
+            
+            // X motion: uniform velocity (ignoring air resistance)
+            ball.x = ball.vx * t;
+            
+            // Y motion: uniformly accelerated motion (gravity)
+            // Initial Vy component - gravity * time
+            // Note: Positive Y is upwards in physical world.
+            ball.vy = (initialVelocity * Math.sin(launchAngleRad)) - (GRAVITY * t);
+            
+            // Current Y position
+            ball.y = (initialVelocity * Math.sin(launchAngleRad) * t) - (0.5 * GRAVITY * t * t);
+            
+            // Total velocity magnitude: Pythagoras
+            ball.v = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+            
+            // Save position for trajectory line
+            if (t > 0 && ball.y >= 0) {
+                path.push({x: ball.x, y: ball.y});
+            }
+
+            // Check if ball hit the ground
+            if (ball.y < 0) {
+                ball.y = 0; // clamp to ground
+                ball.vy = 0; // stop vertical velocity visually at end
+                isAnimating = false; // end condition
+            }
+        }
+
+        function updateDashboard() {
+            elTime.textContent = t.toFixed(2);
+            elDist.textContent = Math.max(0, ball.x).toFixed(2);
+            elHeight.textContent = Math.max(0, ball.y).toFixed(2);
+            
+            // Update velocities
+            elVx.textContent = ball.vx.toFixed(2);
+            elVy.textContent = ball.vy.toFixed(2);
+            elV.textContent = ball.v.toFixed(2);
+        }
+
+        // Transform logical coordinates (meters, Origin Bottom-Left) to Canvas coordinates (pixels, Origin Top-Left)
+        const originOffsetX = 40; // padding from left
+        const originOffsetY = 40; // padding from bottom
+
+        function toCanvasX(logicalX) {
+            return originOffsetX + (logicalX * pixelsPerMeter);
+        }
+
+        function toCanvasY(logicalY) {
+            // Get non-DPI scaled dimensions
+            const rect = canvas.parentElement.getBoundingClientRect();
+            return rect.height - originOffsetY - (logicalY * pixelsPerMeter);
+        }
+
+        function drawGrid(rectHeight, rectWidth) {
+            ctx.strokeStyle = '#374151'; // gray-700
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            
+            // Draw horizontal lines (every 20 meters)
+            for(let y = 0; y <= LOGICAL_MAX_Y; y += 20) {
+                const cy = toCanvasY(y);
+                if (cy > 0) {
+                    ctx.moveTo(originOffsetX, cy);
+                    ctx.lineTo(rectWidth, cy);
+                    
+                    if (y > 0) {
+                        ctx.fillStyle = '#6b7280';
+                        ctx.font = '10px monospace';
+                        ctx.fillText(`${y}m`, 5, cy + 3);
+                    }
+                }
+            }
+
+            // Draw vertical lines (every 50 meters)
+            for(let x = 0; x <= LOGICAL_MAX_X; x += 50) {
+                const cx = toCanvasX(x);
+                if (cx < rectWidth) {
+                    ctx.moveTo(cx, 0);
+                    ctx.lineTo(cx, rectHeight - originOffsetY);
+                    
+                    ctx.fillStyle = '#6b7280';
+                    ctx.font = '10px monospace';
+                    ctx.fillText(`${x}m`, cx - 10, rectHeight - originOffsetY + 15);
+                }
+            }
+            ctx.stroke();
+
+            // Ground line
+            ctx.strokeStyle = '#4b5563'; // gray-600
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, toCanvasY(0));
+            ctx.lineTo(rectWidth, toCanvasY(0));
+            ctx.stroke();
+        }
+
+        function drawArrow(fromX, fromY, toX, toY, color) {
+            const headlen = 8; // length of head in pixels
+            const dx = toX - fromX;
+            const dy = toY - fromY;
+            const angle = Math.atan2(dy, dx);
+            
+            ctx.strokeStyle = color;
+            ctx.fillStyle = color;
+            ctx.lineWidth = 2;
+            
+            // Line
+            ctx.beginPath();
+            ctx.moveTo(fromX, fromY);
+            ctx.lineTo(toX, toY);
+            ctx.stroke();
+            
+            // Arrowhead
+            ctx.beginPath();
+            ctx.moveTo(toX, toY);
+            ctx.lineTo(toX - headlen * Math.cos(angle - Math.PI / 6), toY - headlen * Math.sin(angle - Math.PI / 6));
+            ctx.lineTo(toX - headlen * Math.cos(angle + Math.PI / 6), toY - headlen * Math.sin(angle + Math.PI / 6));
+            ctx.lineTo(toX, toY);
+            ctx.fill();
+        }
+
+        function draw() {
+            const rect = canvas.parentElement.getBoundingClientRect();
+            // Clear canvas
+            ctx.clearRect(0, 0, rect.width, rect.height);
+            
+            drawGrid(rect.height, rect.width);
+
+            // Draw Cannon Base (Semi-circle)
+            const cx = toCanvasX(0);
+            const cy = toCanvasY(0);
+            
+            ctx.fillStyle = '#9ca3af';
+            ctx.beginPath();
+            ctx.arc(cx, cy, 15, Math.PI, 0);
+            ctx.fill();
+
+            // Draw Cannon Barrel
+            ctx.save();
+            ctx.translate(cx, cy);
+            // In canvas, rotation is clockwise. To rotate up, we use negative angle
+            ctx.rotate(-launchAngleDeg * Math.PI / 180); 
+            ctx.fillStyle = '#6b7280'; // gray-500
+            ctx.fillRect(0, -6, 30, 12);
+            // Cannon mouth
+            ctx.fillStyle = '#1f2937';
+            ctx.fillRect(26, -4, 4, 8);
+            ctx.restore();
+
+            // Draw Trajectory Path
+            if (path.length > 0) {
+                ctx.beginPath();
+                ctx.moveTo(toCanvasX(path[0].x), toCanvasY(path[0].y));
+                for (let i = 1; i < path.length; i++) {
+                    ctx.lineTo(toCanvasX(path[i].x), toCanvasY(path[i].y));
+                }
+                ctx.strokeStyle = 'rgba(156, 163, 175, 0.5)'; // dashed gray line
+                ctx.lineWidth = 2;
+                ctx.setLineDash([5, 5]);
+                ctx.stroke();
+                ctx.setLineDash([]); // reset
+            }
+
+            // Draw Ball and Velocity Vectors if active or finished
+            if (t > 0 || (isAnimating === false && ball.x > 0)) {
+                const ballCx = toCanvasX(ball.x);
+                const ballCy = toCanvasY(ball.y);
+                
+                // Draw Ball
+                ctx.fillStyle = '#ef4444'; // Red-500
+                ctx.beginPath();
+                ctx.arc(ballCx, ballCy, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#7f1d1d';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // Draw Vectors (Scale vectors purely for visual purposes, e.g., 1 m/s = 2px)
+                const vectorScale = 2; 
+                
+                // Horizontal Velocity (Green)
+                if (Math.abs(ball.vx) > 0.1) {
+                    drawArrow(ballCx, ballCy, ballCx + (ball.vx * vectorScale), ballCy, '#22c55e');
+                }
+                
+                // Vertical Velocity (Red)
+                // Note: negative ball.vy implies downward physically, but in canvas +y is down. 
+                // Wait: ball.vy is positive UP. In canvas, UP is -y.
+                // So canvas_vy = -ball.vy
+                if (Math.abs(ball.vy) > 0.1) {
+                    drawArrow(ballCx, ballCy, ballCx, ballCy - (ball.vy * vectorScale), '#ef4444');
+                }
+
+                // Total Velocity (Yellow)
+                // Only draw if it's distinctly moving
+                if (ball.v > 0.5) {
+                    drawArrow(ballCx, ballCy, ballCx + (ball.vx * vectorScale), ballCy - (ball.vy * vectorScale), '#facc15');
+                }
+            }
+        }
+
+        function animate() {
+            if (isPaused) return; // Halt loop if paused
+            
+            if (isAnimating) {
+                updatePhysics();
+                updateDashboard();
+                draw();
+                animationId = requestAnimationFrame(animate);
+            } else {
+                // Ensure it ends perfectly on the ground visually and values are updated
+                updateDashboard();
+                draw();
+                btnFire.disabled = false;
+                btnFire.classList.remove('opacity-50', 'cursor-not-allowed');
+                btnPause.disabled = true;
+            }
+        }
+
+        // Initialize display and setup canvas immediately
+        btnPause.disabled = true;
+        resizeCanvas();
+        updateDashboard();
+
+    </script>
+</body>
+</html>
